@@ -8,10 +8,8 @@ function App() {
   const [searchText, setSearchText] = useState(params.q)
   const debouncedSearch = useDebounce(searchText, 400)
 
-  const { data, isPending, isError, error, isFetching } = useUsers({
-    ...params,
-    q: debouncedSearch,
-  })
+  const queryParams = { ...params, q: debouncedSearch }
+  const { data, isPending, isError, error, isFetching } = useUsers(queryParams)
 
   function handleSearchChange(event) {
     const value = event.target.value
@@ -23,9 +21,6 @@ function App() {
     setSearchText("")
     updateParams({ q: "", gender: "" })
   }
-
-  if (isPending) return <p>Loading members…</p>
-  if (isError) return <p>Error: {error.message}</p>
 
   function toggleSort(field) {
     updateParams({
@@ -39,13 +34,51 @@ function App() {
     return params.order === "asc" ? "↑" : "↓"
   }
 
+  if (isPending) {
+    return (
+      <main style={mainStyle}>
+        <h1>Abanyamuryango</h1>
+        <p>Loading members…</p>
+        <div style={{ overflowX: "auto" }}>
+          <table style={tableStyle}>
+            <thead>
+              <tr>
+                {["Name", "Email", "Phone", "Age", "Gender", "Company"].map((heading) => (
+                  <th key={heading} style={headerStyle}>{heading}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: params.pageSize }, (_, row) => (
+                <tr key={row}>
+                  {Array.from({ length: 6 }, (_, cell) => (
+                    <td key={cell} style={cellStyle}><span className="skeleton" /></td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+    )
+  }
+
+  if (isError) {
+    return (
+      <main style={mainStyle}>
+        <h1>Abanyamuryango</h1>
+        <p role="alert">Could not load members: {error.message}</p>
+        <button onClick={() => window.location.reload()}>Retry</button>
+      </main>
+    )
+  }
+
   const totalPages = Math.max(1, Math.ceil(data.total / params.pageSize))
-  const firstMember =
-    data.total === 0 ? 0 : (params.page - 1) * params.pageSize + 1
+  const firstMember = data.total === 0 ? 0 : (params.page - 1) * params.pageSize + 1
   const lastMember = Math.min(params.page * params.pageSize, data.total)
 
   return (
-    <main style={{ padding: 24, fontFamily: "Arial, sans-serif" }}>
+    <main style={mainStyle}>
       <h1>Abanyamuryango</h1>
       <p>Members directory</p>
 
@@ -76,17 +109,21 @@ function App() {
         </label>
       </div>
 
+      {params.gender && (
+        <p>Search and gender filter are applied separately by this API.</p>
+      )}
+
       <p>
         Showing {firstMember}–{lastMember} of {data.total} members
         {debouncedSearch && ` for "${debouncedSearch}"`}
         {isFetching && <span style={{ marginLeft: 8 }}>Updating…</span>}
       </p>
 
-      <div style={{ overflowX: "auto", opacity: isFetching ? 0.6 : 1 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 16 }}>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ ...tableStyle, opacity: isFetching ? 0.6 : 1 }}>
           <thead>
             <tr>
-              <SortableHeader label="Name" field="firstName" params={params} onSort={toggleSort} indicator={sortIndicator} />
+              <SortableHeader label="Name" field="firstName" params={params} onSort={toggleSort} indicator={sortIndicator} sticky />
               <th style={headerStyle}>Email</th>
               <th style={headerStyle}>Phone</th>
               <SortableHeader label="Age" field="age" params={params} onSort={toggleSort} indicator={sortIndicator} />
@@ -94,7 +131,6 @@ function App() {
               <th style={headerStyle}>Company</th>
             </tr>
           </thead>
-
           <tbody>
             {data.users.length === 0 ? (
               <tr>
@@ -106,7 +142,9 @@ function App() {
             ) : (
               data.users.map((user) => (
                 <tr key={user.id}>
-                  <td style={cellStyle}>{user.firstName} {user.lastName}</td>
+                  <td style={{ ...cellStyle, ...stickyCellStyle }}>
+                    {user.firstName} {user.lastName}
+                  </td>
                   <td style={cellStyle}>{user.email}</td>
                   <td style={cellStyle}>{user.phone}</td>
                   <td style={cellStyle}>{user.age}</td>
@@ -131,18 +169,11 @@ function App() {
             <option value={50}>50</option>
           </select>
         </label>
-
-        <button
-          onClick={() => updateParams({ page: Math.max(1, params.page - 1) })}
-          disabled={params.page === 1}
-        >
+        <button onClick={() => updateParams({ page: Math.max(1, params.page - 1) })} disabled={params.page === 1}>
           Previous
         </button>
         <span>Page {params.page} of {totalPages}</span>
-        <button
-          onClick={() => updateParams({ page: params.page + 1 })}
-          disabled={params.page >= totalPages}
-        >
+        <button onClick={() => updateParams({ page: params.page + 1 })} disabled={params.page >= totalPages}>
           Next
         </button>
       </div>
@@ -150,33 +181,25 @@ function App() {
   )
 }
 
-function SortableHeader({ label, field, params, onSort, indicator }) {
+function SortableHeader({ label, field, params, onSort, indicator, sticky = false }) {
   const ariaSort =
-    params.sortBy !== field
-      ? "none"
-      : params.order === "asc"
-        ? "ascending"
-        : "descending"
+    params.sortBy !== field ? "none" : params.order === "asc" ? "ascending" : "descending"
 
   return (
-    <th style={headerStyle} aria-sort={ariaSort}>
-      <button onClick={() => onSort(field)}>
-        {label} {indicator(field)}
-      </button>
+    <th
+      style={sticky ? { ...headerStyle, ...stickyHeaderStyle } : headerStyle}
+      aria-sort={ariaSort}
+    >
+      <button onClick={() => onSort(field)}>{label} {indicator(field)}</button>
     </th>
   )
 }
 
-const headerStyle = {
-  borderBottom: "2px solid #ddd",
-  padding: 12,
-  textAlign: "left",
-}
-
-const cellStyle = {
-  borderBottom: "1px solid #eee",
-  padding: 12,
-  textAlign: "left",
-}
+const mainStyle = { padding: 24, fontFamily: "Arial, sans-serif" }
+const tableStyle = { width: "100%", minWidth: 850, borderCollapse: "collapse", marginTop: 16 }
+const headerStyle = { borderBottom: "2px solid #ddd", padding: 12, textAlign: "left" }
+const cellStyle = { borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }
+const stickyHeaderStyle = { position: "sticky", left: 0, zIndex: 2, background: "white" }
+const stickyCellStyle = { position: "sticky", left: 0, zIndex: 1, background: "white" }
 
 export default App
