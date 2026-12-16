@@ -1,16 +1,44 @@
-# React + Vite
+# Abanyamuryango — Members Directory
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A paginated members directory for a fictional Kigali cooperative, built with React, Vite, TanStack Query, and the DummyJSON Users API.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Server-side pagination with page sizes of 10, 20, and 50
+- Server-side sorting by name and age
+- Debounced member search
+- Gender filter
+- URL-synced table state with browser Back and Forward support
+- Loading skeleton, updating indicator, empty state, and error retry
+- Horizontally scrollable table with a sticky Name column on narrow screens
 
-## React Compiler
+## Responsive table choice
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+On narrow screens, the table scrolls horizontally while the Name column stays visible on the left. This helps readers identify each member while viewing other columns.
 
-## Expanding the ESLint configuration
+## Screenshots
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### Desktop
+
+![Desktop members table](src/screenshots/desktop.png)
+
+### Mobile
+
+![Narrow mobile members table](src/screenshots/narrow%20mobile%20table.png)
+
+### Empty search results
+
+![Empty search results](src/screenshots/empty%20results.png)
+
+### Error state
+
+![Members loading error with retry button](src/screenshots/error%20state.png)
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+
+Data source
+DummyJSON Users API
