@@ -1,102 +1,182 @@
-import { useUsers } from "./features/users/queries";
-import { useTableParams } from "./hooks/useTableParams";
+import { useState } from "react"
+import { useUsers } from "./features/users/queries"
+import { useTableParams } from "./hooks/useTableParams"
+import { useDebounce } from "./hooks/useDebounce"
 
 function App() {
-  const [params, updateParams] = useTableParams();
-  const { data, isPending, isError, error } = useUsers(params);
-  if (isPending) return <p>Loading members…</p>;
-  if (isError) return <p>Error: {error.message}</p>;
+  const [params, updateParams] = useTableParams()
+  const [searchText, setSearchText] = useState(params.q)
+  const debouncedSearch = useDebounce(searchText, 400)
+
+  const { data, isPending, isError, error, isFetching } = useUsers({
+    ...params,
+    q: debouncedSearch,
+  })
+
+  function handleSearchChange(event) {
+    const value = event.target.value
+    setSearchText(value)
+    updateParams({ gender: "", q: value })
+  }
+
+  function clearFilters() {
+    setSearchText("")
+    updateParams({ q: "", gender: "" })
+  }
+
+  if (isPending) return <p>Loading members…</p>
+  if (isError) return <p>Error: {error.message}</p>
+
+  function toggleSort(field) {
+    updateParams({
+      sortBy: field,
+      order: params.sortBy === field && params.order === "asc" ? "desc" : "asc",
+    })
+  }
+
+  function sortIndicator(field) {
+    if (params.sortBy !== field) return "↕"
+    return params.order === "asc" ? "↑" : "↓"
+  }
+
+  const totalPages = Math.max(1, Math.ceil(data.total / params.pageSize))
+  const firstMember =
+    data.total === 0 ? 0 : (params.page - 1) * params.pageSize + 1
+  const lastMember = Math.min(params.page * params.pageSize, data.total)
 
   return (
     <main style={{ padding: 24, fontFamily: "Arial, sans-serif" }}>
       <h1>Abanyamuryango</h1>
       <p>Members directory</p>
 
-      <div style={{ overflowX: "auto" }}>
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            marginTop: 16,
-          }}
-        >
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 16 }}>
+        <label>
+          Search:{" "}
+          <input
+            type="search"
+            value={searchText}
+            onChange={handleSearchChange}
+            placeholder="Search members"
+          />
+        </label>
+
+        <label>
+          Gender:{" "}
+          <select
+            value={params.gender}
+            onChange={(event) => {
+              setSearchText("")
+              updateParams({ gender: event.target.value, q: "" })
+            }}
+          >
+            <option value="">All</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+          </select>
+        </label>
+      </div>
+
+      <p>
+        Showing {firstMember}–{lastMember} of {data.total} members
+        {debouncedSearch && ` for "${debouncedSearch}"`}
+        {isFetching && <span style={{ marginLeft: 8 }}>Updating…</span>}
+      </p>
+
+      <div style={{ overflowX: "auto", opacity: isFetching ? 0.6 : 1 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 16 }}>
           <thead>
             <tr>
-              {["Name", "Email", "Phone", "Age", "Gender", "Company"].map(
-                (heading) => (
-                  <th
-                    key={heading}
-                    style={{
-                      borderBottom: "2px solid #ddd",
-                      padding: 12,
-                      textAlign: "left",
-                    }}
-                  >
-                    {heading}
-                  </th>
-                ),
-              )}
+              <SortableHeader label="Name" field="firstName" params={params} onSort={toggleSort} indicator={sortIndicator} />
+              <th style={headerStyle}>Email</th>
+              <th style={headerStyle}>Phone</th>
+              <SortableHeader label="Age" field="age" params={params} onSort={toggleSort} indicator={sortIndicator} />
+              <th style={headerStyle}>Gender</th>
+              <th style={headerStyle}>Company</th>
             </tr>
           </thead>
 
           <tbody>
-            {data.users.map((user) => (
-              <tr key={user.id}>
-                <td style={cellStyle}>
-                  {user.firstName} {user.lastName}
+            {data.users.length === 0 ? (
+              <tr>
+                <td style={cellStyle} colSpan="6">
+                  <p>No members found.</p>
+                  <button onClick={clearFilters}>Clear search and filters</button>
                 </td>
-                <td style={cellStyle}>{user.email}</td>
-                <td style={cellStyle}>{user.phone}</td>
-                <td style={cellStyle}>{user.age}</td>
-                <td style={cellStyle}>{user.gender}</td>
-                <td style={cellStyle}>{user.company.name}</td>
               </tr>
-            ))}
+            ) : (
+              data.users.map((user) => (
+                <tr key={user.id}>
+                  <td style={cellStyle}>{user.firstName} {user.lastName}</td>
+                  <td style={cellStyle}>{user.email}</td>
+                  <td style={cellStyle}>{user.phone}</td>
+                  <td style={cellStyle}>{user.age}</td>
+                  <td style={cellStyle}>{user.gender}</td>
+                  <td style={cellStyle}>{user.company.name}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
-      <div
-        style={{ marginTop: 16, display: "flex", gap: 8, alignItems: "center" }}
-      >
+
+      <div style={{ marginTop: 16, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <label>
           Members per page:{" "}
           <select
             value={params.pageSize}
-            onChange={(event) =>
-              updateParams({ pageSize: Number(event.target.value) })
-            }
+            onChange={(event) => updateParams({ pageSize: Number(event.target.value) })}
           >
             <option value={10}>10</option>
             <option value={20}>20</option>
             <option value={50}>50</option>
           </select>
         </label>
+
         <button
           onClick={() => updateParams({ page: Math.max(1, params.page - 1) })}
           disabled={params.page === 1}
         >
           Previous
         </button>
-
-        <span>
-          Page {params.page} of {Math.ceil(data.total / params.pageSize)}
-        </span>
-
+        <span>Page {params.page} of {totalPages}</span>
         <button
           onClick={() => updateParams({ page: params.page + 1 })}
-          disabled={params.page >= Math.ceil(data.total / params.pageSize)}
+          disabled={params.page >= totalPages}
         >
           Next
         </button>
       </div>
     </main>
-  );
+  )
+}
+
+function SortableHeader({ label, field, params, onSort, indicator }) {
+  const ariaSort =
+    params.sortBy !== field
+      ? "none"
+      : params.order === "asc"
+        ? "ascending"
+        : "descending"
+
+  return (
+    <th style={headerStyle} aria-sort={ariaSort}>
+      <button onClick={() => onSort(field)}>
+        {label} {indicator(field)}
+      </button>
+    </th>
+  )
+}
+
+const headerStyle = {
+  borderBottom: "2px solid #ddd",
+  padding: 12,
+  textAlign: "left",
 }
 
 const cellStyle = {
   borderBottom: "1px solid #eee",
   padding: 12,
   textAlign: "left",
-};
+}
 
-export default App;
+export default App
